@@ -1,0 +1,223 @@
+# =============================================================================
+# SurveyBot Enterprise — Global Helm values
+# =============================================================================
+
+# Global settings applied to all resources
+global:
+  environment: production
+  imageRegistry: ghcr.io/your-org
+  imagePullSecrets: []
+  labels:
+    app.kubernetes.io/part-of: surveybot-enterprise
+
+# =============================================================================
+# API Service
+# =============================================================================
+api:
+  enabled: true
+  name: surveybot-api
+  replicaCount: 3
+  image:
+    repository: surveybot-api
+    tag: latest
+    pullPolicy: Always
+  command: []
+  args: []
+  port: 8000
+  metricsPort: 8001
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+  nodeSelector: {}
+  tolerations: []
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: surveybot-api
+            topologyKey: kubernetes.io/hostname
+
+# =============================================================================
+# Worker Service
+# =============================================================================
+worker:
+  enabled: true
+  name: surveybot-worker
+  replicaCount: 2
+  image:
+    repository: surveybot-worker
+    tag: latest
+    pullPolicy: Always
+  command:
+    - celery
+  args:
+    - -A
+    - surveybot.distributed.celery_app
+    - worker
+    - --loglevel=info
+    - --concurrency=4
+    - --max-tasks-per-child=100
+    - --prefetch-multiplier=1
+    - --queues=surveybot
+  port: 8002
+  resources:
+    requests:
+      cpu: 1
+      memory: 1Gi
+    limits:
+      cpu: 4000m
+      memory: 4Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 75
+    targetMemoryUtilizationPercentage: 80
+  nodeSelector: {}
+  tolerations: []
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: surveybot-worker
+            topologyKey: kubernetes.io/hostname
+
+# =============================================================================
+# Redis
+# =============================================================================
+redis:
+  enabled: true
+  name: surveybot-redis
+  image:
+    repository: redis
+    tag: 7-alpine
+    pullPolicy: IfNotPresent
+  port: 6379
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: standard
+
+# =============================================================================
+# PostgreSQL
+# =============================================================================
+postgres:
+  enabled: true
+  name: surveybot-postgres
+  image:
+    repository: pgvector/pgvector
+    tag: pg16
+    pullPolicy: IfNotPresent
+  port: 5432
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+  persistence:
+    enabled: true
+    size: 50Gi
+    storageClass: standard
+
+# =============================================================================
+# Ingress
+# =============================================================================
+ingress:
+  enabled: true
+  className: traefik
+  host: api.surveybot.example.com
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  tls:
+    enabled: true
+    secretName: surveybot-tls
+  rateLimit:
+    average: 100
+    burst: 200
+    period: 1m
+
+# =============================================================================
+# Application Config
+# =============================================================================
+config:
+  appEnv: production
+  debug: false
+  logLevel: info
+  apiWorkers: 4
+  databasePoolSize: 20
+  databaseMaxOverflow: 10
+  celeryTaskSoftTimeLimit: 300
+  celeryTaskTimeLimit: 330
+  surveyTimeoutSeconds: 600
+  surveyMaxRetries: 3
+  surveyConcurrencyLimit: 10
+  browserHeadless: true
+
+# =============================================================================
+# Secrets (template values — override via --set or external-secrets)
+# =============================================================================
+secrets:
+  postgresUser: surveybot
+  postgresPassword: ""                    # REQUIRED: override via --set / values file
+  postgresDb: surveybot
+  secretKey: ""                           # REQUIRED
+  apiKey: ""                              # OPTIONAL
+  webhookSecret: ""                       # OPTIONAL
+  openaiApiKey: ""                        # OPTIONAL
+  anthropicApiKey: ""                     # OPTIONAL
+  redisPassword: ""                       # OPTIONAL
+  grafanaPassword: ""                     # OPTIONAL
+  lokiAuthToken: ""                       # OPTIONAL
+
+# =============================================================================
+# Monitoring
+# =============================================================================
+monitoring:
+  prometheus:
+    enabled: true
+    retentionDays: 30
+    storageSize: 50Gi
+  grafana:
+    enabled: true
+    adminUser: admin
+    storageSize: 10Gi
+  loki:
+    enabled: true
+    storageSize: 50Gi
+  tempo:
+    enabled: true
+    storageSize: 20Gi
+
+# =============================================================================
+# Telemetry
+# =============================================================================
+telemetry:
+  otelEndpoint: http://surveybot-tempo:4318
+  otelServiceName: surveybot
+  otelTracesSampler: parentbased_traceidratio
+  otelTracesSamplerArg: "0.1"

@@ -1,0 +1,29 @@
+Thank you for installing {{ .Chart.Name }} {{ .Chart.Version }}!
+
+  __               __              ____        _            __
+ /'\_            /\ \            /\  _`\     /' \          /\ \
+/\  _\   __    __\ \ \___     ___\ \,\L\_\  /\_, \    ___  \ \ \/'\      __
+\ \ \/ /'__`\ /'__\ \  _ `\  / __ \/_\__ \  \/_/\ \  / __`\ \ \ , <    / __`
+ \ \ \/\  __//\  __\ \ \ \ \/\ \L\ \/\ \L\ \   \ \ \/\ \L\ \ \ \ \\`\ /\ \L\ \
+  \ \_\ \____\ \____\ \_\ \_\ \____/\ `\____\   \ \_\ \____/\ \ \_\ \_\ \____/
+   \/_/\/____/\/____/\/_/\/_/\/___/  \/_____/    \/_/\/___/   \/_/\/_/\/___/
+
+
+  =========================================
+   SurveyBot Enterprise
+  =========================================
+
+  API URL:  https://{{ .Values.ingress.host }}
+  Health:   https://{{ .Values.ingress.host }}/healthz
+  Metrics:  https://{{ .Values.ingress.host }}/metrics
+
+  To get your release status:
+    helm status {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+  To get pod status:
+    kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+
+  To view logs:
+    kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+
+  Happy surveying!

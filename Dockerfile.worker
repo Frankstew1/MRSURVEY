@@ -1,0 +1,80 @@
+# =============================================================================
+# Worker Dockerfile — Celery worker for SurveyBot Enterprise
+# =============================================================================
+# Uses the same builder stage from the main Dockerfile
+ARG DOCKERFILE=Dockerfile
+
+# Stage 1: reuse the builder from the main Dockerfile
+FROM python:3.12-slim AS builder
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    git \
+    curl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY pyproject.toml .
+RUN pip install --upgrade pip setuptools wheel && \
+    pip install . && \
+    pip install "uvicorn[standard]" gunicorn
+
+RUN playwright install chromium && \
+    playwright install-deps chromium
+
+# =============================================================================
+# Stage 2: Runtime — Celery worker image
+# =============================================================================
+FROM python:3.12-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    APP_HOME=/app \
+    CELERY_BROKER_URL=redis://redis:6379/0 \
+    CELERY_RESULT_BACKEND=redis://redis:6379/0 \
+    DATABASE_URL=postgresql+asyncpg://surveybot:surveybot@postgres:5432/surveybot \
+    C_FORCE_ROOT=false
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    libgomp1 \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    curl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY --from=builder /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+COPY --from=builder /usr/local/bin /usr/local/bin
+COPY --from=builder /root/.cache/ms-playwright /root/.cache/ms-playwright
+
+COPY surveybot/ ./surveybot/
+COPY pyproject.toml .
+
+RUN addgroup --system --gid 1001 app && \
+    adduser --system --uid 1001 --gid 1001 app && \
+    chown -R app:app /app
+
+USER app
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+    CMD celery -A surveybot.distributed.celery_app inspect ping || exit 1
+
+ENTRYPOINT ["celery", "-A", "surveybot.distributed.celery_app", "worker", "--loglevel=info", "--concurrency=4", "--max-tasks-per-child=100", "--prefetch-multiplier=1"]

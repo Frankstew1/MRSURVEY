@@ -1,0 +1,127 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "surveybot-enterprise"
+version = "0.1.0"
+description = "Enterprise-grade autonomous browser automation platform for intelligent survey completion."
+readme = "README.md"
+requires-python = ">=3.12"
+keywords = ["browser automation", "survey", "ai", "enterprise", "rpa"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
+]
+
+# ==============================================================================
+# CORE DEPENDENCIES
+# ==============================================================================
+dependencies = [
+    # --- Core ---
+    "playwright>=1.41",
+    "httpx[http2]>=0.25",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "python-dotenv>=1.0",
+    "tenacity>=8.2",
+    "python-json-logger>=2.0",
+    "orjson>=3.8",
+    "yarl>=1.9",
+    "rich>=13.0",
+    "uvloop>=0.19; sys_platform != 'win32'",
+
+    # --- Web Framework ---
+    "fastapi>=0.104",
+    "uvicorn[standard]>=0.24",
+    "starlette>=0.28",
+    "websockets>=12.0",
+
+    # --- Data Persistence ---
+    "sqlalchemy>=2.0",
+    "asyncpg>=0.29",
+    "alembic>=1.12",
+    "sqlmodel>=0.0.14",
+    "pgvector>=0.2",
+
+    # --- Distributed / Messaging ---
+    "celery[redis]>=5.3",
+    "redis>=5.0",
+    "kombu>=5.3",
+
+    # --- AI / ML ---
+    "openai>=1.6",
+    "anthropic>=0.18",
+    "transformers>=4.35",
+    "torch>=2.1",
+    "tiktoken>=0.5",
+    "sentence-transformers>=2.2",
+
+    # --- Vision ---
+    "opencv-python>=4.8",
+    "easyocr>=1.7",
+    "pytesseract>=0.3",
+    "pillow>=10.0",
+
+    # --- Telemetry ---
+    "opentelemetry-api>=1.21",
+    "opentelemetry-sdk>=1.21",
+    "opentelemetry-exporter-otlp>=1.21",
+    "opentelemetry-instrumentation-fastapi>=0.43",
+    "prometheus-client>=0.19",
+    "structlog>=23.2",
+
+    # --- Utilities ---
+    "python-slugify>=8.0",
+    "httpx[http2]>=0.25",
+    "aiofiles>=23.2",
+    "jsonschema>=4.17",
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "pytest-asyncio>=0.21",
+    "pytest-cov>=4.1",
+    "mypy>=1.7",
+    "ruff>=0.1",
+    "black>=23.9",
+    "bandit>=1.7",
+    "safety>=2.3",
+    "pre-commit>=3.5",
+    "locust>=2.20",
+    "tox>=4.11",
+]
+
+[tool.setuptools.packages]
+find = { where = ["."], include = ["surveybot*"] }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+select = ["E", "F", "I", "UP", "B", "C4", "SIM", "ASYNC"]
+
+[tool.black]
+line-length = 100
+target-version = ['py312']
+include = '\.pyi?$'
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+check_untyped_defs = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-v --color=yes --tb=short"

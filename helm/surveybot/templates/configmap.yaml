@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "surveybot.api.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "surveybot.labels" . | nindent 4 }}
+    app.kubernetes.io/component: config
+data:
+  APP_ENV: {{ .Values.config.appEnv | quote }}
+  DEBUG: {{ .Values.config.debug | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  APP_NAME: {{ .Release.Name | quote }}
+
+  DATABASE_URL: "postgresql+asyncpg://{{ .Values.secrets.postgresUser }}:{{ .Values.secrets.postgresPassword }}@{{ .Values.postgres.name }}:{{ .Values.postgres.port }}/{{ .Values.secrets.postgresDb }}"
+  DATABASE_POOL_SIZE: {{ .Values.config.databasePoolSize | quote }}
+  DATABASE_MAX_OVERFLOW: {{ .Values.config.databaseMaxOverflow | quote }}
+
+  REDIS_URL: "redis://:{{ .Values.secrets.redisPassword }}@{{ .Values.redis.name }}:{{ .Values.redis.port }}/0"
+  CELERY_BROKER_URL: "redis://:{{ .Values.secrets.redisPassword }}@{{ .Values.redis.name }}:{{ .Values.redis.port }}/0"
+  CELERY_RESULT_BACKEND: "redis://:{{ .Values.secrets.redisPassword }}@{{ .Values.redis.name }}:{{ .Values.redis.port }}/0"
+  CELERY_TASK_DEFAULT_QUEUE: "surveybot"
+  CELERY_TASK_TRACK_STARTED: "true"
+  CELERY_TASK_SOFT_TIME_LIMIT: {{ .Values.config.celeryTaskSoftTimeLimit | quote }}
+  CELERY_TASK_TIME_LIMIT: {{ .Values.config.celeryTaskTimeLimit | quote }}
+  CELERY_WORKER_CONCURRENCY: "4"
+  CELERY_WORKER_MAX_TASKS_PER_CHILD: "100"
+  CELERY_WORKER_PREFETCH_MULTIPLIER: "1"
+
+  OTEL_SERVICE_NAME: {{ .Values.telemetry.otelServiceName | quote }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.telemetry.otelEndpoint | quote }}
+  OTEL_TRACES_SAMPLER: {{ .Values.telemetry.otelTracesSampler | quote }}
+  OTEL_TRACES_SAMPLER_ARG: {{ .Values.telemetry.otelTracesSamplerArg | quote }}
+  PROMETHEUS_MULTIPROC_DIR: "/tmp"
+
+  API_HOST: "0.0.0.0"
+  API_PORT: {{ .Values.api.port | quote }}
+  API_WORKERS: {{ .Values.config.apiWorkers | quote }}
+
+  SURVEY_TIMEOUT_SECONDS: {{ .Values.config.surveyTimeoutSeconds | quote }}
+  SURVEY_MAX_RETRIES: {{ .Values.config.surveyMaxRetries | quote }}
+  SURVEY_CONCURRENCY_LIMIT: {{ .Values.config.surveyConcurrencyLimit | quote }}
+  BROWSER_HEADLESS: {{ .Values.config.browserHeadless | quote }}

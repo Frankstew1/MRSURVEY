@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "surveybot.api.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "surveybot.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: {{ .Values.api.port | quote }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .Values.api.port }}
+      targetPort: {{ .Values.api.port }}
+      protocol: TCP
+    - name: metrics
+      port: {{ .Values.api.metricsPort }}
+      targetPort: {{ .Values.api.metricsPort }}
+      protocol: TCP
+  selector:
+    {{- include "surveybot.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: api

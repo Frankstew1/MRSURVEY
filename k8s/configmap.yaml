@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: surveybot-config
+  namespace: surveybot
+  labels:
+    app.kubernetes.io/name: surveybot
+    app.kubernetes.io/part-of: surveybot-enterprise
+data:
+  # --- Application ---
+  APP_ENV: "production"
+  DEBUG: "false"
+  LOG_LEVEL: "info"
+  APP_NAME: "surveybot-enterprise"
+
+  # --- Database ---
+  DATABASE_URL: "postgresql+asyncpg://surveybot:surveybot@surveybot-postgres:5432/surveybot"
+  DATABASE_POOL_SIZE: "20"
+  DATABASE_MAX_OVERFLOW: "10"
+  DATABASE_POOL_TIMEOUT: "30"
+  DATABASE_POOL_PRE_PING: "true"
+
+  # --- Redis / Celery ---
+  REDIS_URL: "redis://surveybot-redis:6379/0"
+  CELERY_BROKER_URL: "redis://surveybot-redis:6379/0"
+  CELERY_RESULT_BACKEND: "redis://surveybot-redis:6379/0"
+  CELERY_TASK_DEFAULT_QUEUE: "surveybot"
+  CELERY_TASK_TRACK_STARTED: "true"
+  CELERY_TASK_SOFT_TIME_LIMIT: "300"
+  CELERY_TASK_TIME_LIMIT: "330"
+  CELERY_WORKER_CONCURRENCY: "4"
+  CELERY_WORKER_MAX_TASKS_PER_CHILD: "100"
+  CELERY_WORKER_PREFETCH_MULTIPLIER: "1"
+
+  # --- Telemetry ---
+  OTEL_SERVICE_NAME: "surveybot-api"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://surveybot-tempo:4318"
+  OTEL_TRACES_SAMPLER: "parentbased_traceidratio"
+  OTEL_TRACES_SAMPLER_ARG: "0.1"
+  PROMETHEUS_MULTIPROC_DIR: "/tmp"
+
+  # --- Server ---
+  API_HOST: "0.0.0.0"
+  API_PORT: "8000"
+  API_WORKERS: "4"
+  API_MAX_REQUESTS: "1000"
+  API_TIMEOUT: "120"
+
+  # --- Survey Engine ---
+  SURVEY_TIMEOUT_SECONDS: "600"
+  SURVEY_MAX_RETRIES: "3"
+  SURVEY_CONCURRENCY_LIMIT: "10"
+  BROWSER_HEADLESS: "true"

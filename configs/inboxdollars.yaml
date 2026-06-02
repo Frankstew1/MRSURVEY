@@ -1,0 +1,14 @@
+# configs/inboxdollars.yaml
+environment: inboxdollars
+features:
+  enable_vision: true
+  enable_distributed: true
+  enable_session_replay: true
+retry:
+  max_attempts: 5
+session:
+  interaction_delay_ms: 1000  # Slower for anti-detection
+  timeout_ms: 60000
+telemetry:
+  metrics_enabled: true
+  traces_enabled: true

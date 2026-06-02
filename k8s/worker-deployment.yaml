@@ -1,0 +1,184 @@
+---
+# =============================================================================
+# Worker Deployment
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: surveybot-worker
+  namespace: surveybot
+  labels:
+    app.kubernetes.io/name: surveybot-worker
+    app.kubernetes.io/part-of: surveybot-enterprise
+    app.kubernetes.io/component: worker
+    app.kubernetes.io/version: "0.1.0"
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: surveybot-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: surveybot-worker
+        app.kubernetes.io/part-of: surveybot-enterprise
+        app.kubernetes.io/component: worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8002"
+        prometheus.io/path: "/metrics"
+        co.elastic.logs/enabled: "true"
+    spec:
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        fsGroup: 1001
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: ghcr.io/your-org/surveybot-worker:latest
+          imagePullPolicy: Always
+          command:
+            - celery
+          args:
+            - -A
+            - surveybot.distributed.celery_app
+            - worker
+            - --loglevel=info
+            - --concurrency=4
+            - --max-tasks-per-child=100
+            - --prefetch-multiplier=1
+            - --queues=surveybot
+          envFrom:
+            - configMapRef:
+                name: surveybot-config
+            - secretRef:
+                name: surveybot-secrets
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: "surveybot-worker"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          resources:
+            requests:
+              cpu: "1"
+              memory: "1Gi"
+            limits:
+              cpu: "4000m"
+              memory: "4Gi"
+          livenessProbe:
+            exec:
+              command:
+                - celery
+                - -A
+                - surveybot.distributed.celery_app
+                - inspect
+                - ping
+            initialDelaySeconds: 45
+            periodSeconds: 30
+            timeoutSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            exec:
+              command:
+                - celery
+                - -A
+                - surveybot.distributed.celery_app
+                - inspect
+                - registered
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - celery
+                  - -A
+                  - surveybot.distributed.celery_app
+                  - control
+                  - shutdown
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: surveybot-worker
+                topologyKey: kubernetes.io/hostname
+      tolerations:
+        - key: "surveybot-worker"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+
+---
+# =============================================================================
+# Worker HorizontalPodAutoscaler
+# =============================================================================
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: surveybot-worker
+  namespace: surveybot
+  labels:
+    app.kubernetes.io/name: surveybot-worker
+    app.kubernetes.io/part-of: surveybot-enterprise
+    app.kubernetes.io/component: worker
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: surveybot-worker
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 75
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 120
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+        - type: Pods
+          value: 4
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 25
+          periodSeconds: 120

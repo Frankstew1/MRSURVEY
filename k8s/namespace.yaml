@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: surveybot
+  labels:
+    name: surveybot
+    environment: production
+    app.kubernetes.io/name: surveybot
+    app.kubernetes.io/part-of: surveybot-enterprise

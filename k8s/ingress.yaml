@@ -1,0 +1,132 @@
+---
+# =============================================================================
+# SurveyBot Enterprise — Ingress (Traefik)
+# =============================================================================
+# Uses Traefik as the ingress controller. For nginx-ingress, replace
+# apiVersion and annotations accordingly (see comments below).
+# =============================================================================
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: surveybot-ingress
+  namespace: surveybot
+  labels:
+    app.kubernetes.io/name: surveybot
+    app.kubernetes.io/part-of: surveybot-enterprise
+  annotations:
+    # Traefik-specific annotations
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    # For nginx-ingress, use:
+    # kubernetes.io/ingress.class: nginx
+    # nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`api.surveybot.example.com`) && PathPrefix(`/api`)
+      services:
+        - kind: Service
+          name: surveybot-api
+          namespace: surveybot
+          port: 8000
+          scheme: http
+          sticky:
+            cookie:
+              name: surveybot_session
+              httpOnly: true
+              secure: true
+      middlewares:
+        - name: surveybot-rate-limit
+        - name: surveybot-security-headers
+        - name: surveybot-compress
+
+    - kind: Rule
+      match: Host(`api.surveybot.example.com`) && PathPrefix(`/healthz`, `/readyz`, `/metrics`)
+      services:
+        - kind: Service
+          name: surveybot-api
+          namespace: surveybot
+          port: 8000
+          scheme: http
+
+    - kind: Rule
+      match: Host(`api.surveybot.example.com`) && PathPrefix(`/ws`)
+      services:
+        - kind: Service
+          name: surveybot-api
+          namespace: surveybot
+          port: 8000
+          scheme: http
+      middlewares:
+        - name: surveybot-rate-limit
+
+  tls:
+    secretName: surveybot-tls
+
+---
+# =============================================================================
+# Middleware: Rate Limiting
+# =============================================================================
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: surveybot-rate-limit
+  namespace: surveybot
+  labels:
+    app.kubernetes.io/name: surveybot
+    app.kubernetes.io/part-of: surveybot-enterprise
+spec:
+  rateLimit:
+    average: 100
+    burst: 200
+    period: 1m
+    sourceCriterion:
+      ipStrategy:
+        depth: 1
+
+---
+# =============================================================================
+# Middleware: Security Headers
+# =============================================================================
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: surveybot-security-headers
+  namespace: surveybot
+  labels:
+    app.kubernetes.io/name: surveybot
+    app.kubernetes.io/part-of: surveybot-enterprise
+spec:
+  headers:
+    frameDeny: true
+    sslRedirect: true
+    browserXssFilter: true
+    contentTypeNosniff: true
+    forceSTSHeader: true
+    stsIncludeSubdomains: true
+    stsPreload: true
+    stsSeconds: 31536000
+    customFrameOptionsValue: "SAMEORIGIN"
+    referrerPolicy: "strict-origin-when-cross-origin"
+    permissionsPolicy: "camera=(), microphone=(), geolocation=()"
+
+---
+# =============================================================================
+# Middleware: Compression
+# =============================================================================
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: surveybot-compress
+  namespace: surveybot
+  labels:
+    app.kubernetes.io/name: surveybot
+    app.kubernetes.io/part-of: surveybot-enterprise
+spec:
+  compress:
+    excludedContentTypes:
+      - text/event-stream

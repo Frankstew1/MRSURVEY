@@ -1,0 +1,100 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "surveybot.api.fullname" . }}-ingress
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "surveybot.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingress
+  annotations:
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`{{ .Values.ingress.host }}`) && PathPrefix(`/api`)
+      services:
+        - kind: Service
+          name: {{ include "surveybot.api.fullname" . }}
+          namespace: {{ .Release.Namespace }}
+          port: {{ .Values.api.port }}
+          scheme: http
+          sticky:
+            cookie:
+              name: surveybot_session
+              httpOnly: true
+              secure: true
+      middlewares:
+        - name: {{ include "surveybot.api.fullname" . }}-rate-limit
+        - name: {{ include "surveybot.api.fullname" . }}-security-headers
+        - name: {{ include "surveybot.api.fullname" . }}-compress
+
+    - kind: Rule
+      match: Host(`{{ .Values.ingress.host }}`) && PathPrefix(`/healthz`, `/readyz`, `/metrics`)
+      services:
+        - kind: Service
+          name: {{ include "surveybot.api.fullname" . }}
+          namespace: {{ .Release.Namespace }}
+          port: {{ .Values.api.port }}
+          scheme: http
+
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    secretName: {{ .Values.ingress.tls.secretName }}
+  {{- end }}
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "surveybot.api.fullname" . }}-rate-limit
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "surveybot.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingress
+spec:
+  rateLimit:
+    average: {{ .Values.ingress.rateLimit.average }}
+    burst: {{ .Values.ingress.rateLimit.burst }}
+    period: {{ .Values.ingress.rateLimit.period }}
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "surveybot.api.fullname" . }}-security-headers
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "surveybot.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingress
+spec:
+  headers:
+    frameDeny: true
+    sslRedirect: true
+    browserXssFilter: true
+    contentTypeNosniff: true
+    forceSTSHeader: true
+    stsIncludeSubdomains: true
+    stsPreload: true
+    stsSeconds: 31536000
+    customFrameOptionsValue: "SAMEORIGIN"
+    referrerPolicy: "strict-origin-when-cross-origin"
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "surveybot.api.fullname" . }}-compress
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "surveybot.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingress
+spec:
+  compress:
+    excludedContentTypes:
+      - text/event-stream
+{{- end }}

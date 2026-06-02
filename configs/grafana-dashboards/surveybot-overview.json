@@ -1,0 +1,96 @@
+{
+  "title": "SurveyBot Overview",
+  "uid": "surveybot-overview",
+  "version": 1,
+  "timezone": "browser",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Session Completion Rate",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "rate(surveybot_sessions_completed_total[5m]) / rate(surveybot_sessions_total[5m]) * 100"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Active Sessions",
+      "type": "gauge",
+      "gridPos": { "h": 8, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        {
+          "expr": "surveybot_sessions_active"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Retry Count",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "rate(surveybot_retries_total[5m])"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Selector Failure Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        {
+          "expr": "rate(surveybot_selector_failures_total[5m])"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Platform Distribution",
+      "type": "piechart",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum by (platform) (surveybot_sessions_total)"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "AI Latency",
+      "type": "heatmap",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 8 },
+      "targets": [
+        {
+          "expr": "rate(surveybot_ai_latency_seconds_bucket[5m])"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Browser Pool Size",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 8 },
+      "targets": [
+        {
+          "expr": "surveybot_browser_pool_size"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Queue Depth",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "expr": "surveybot_queue_depth"
+        }
+      ]
+    }
+  ]
+}

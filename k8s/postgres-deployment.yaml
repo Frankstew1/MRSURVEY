@@ -1,0 +1,159 @@
+---
+# =============================================================================
+# PostgreSQL StatefulSet (with pgvector)
+# =============================================================================
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: surveybot-postgres
+  namespace: surveybot
+  labels:
+    app.kubernetes.io/name: surveybot-postgres
+    app.kubernetes.io/part-of: surveybot-enterprise
+    app.kubernetes.io/component: database
+spec:
+  serviceName: surveybot-postgres-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: surveybot-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: surveybot-postgres
+        app.kubernetes.io/part-of: surveybot-enterprise
+        app.kubernetes.io/component: database
+    spec:
+      securityContext:
+        fsGroup: 999
+        runAsUser: 999
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg16
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+              name: postgres
+              protocol: TCP
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: surveybot-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: surveybot-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: surveybot-secrets
+                  key: POSTGRES_DB
+            - name: POSTGRES_INITDB_ARGS
+              value: "--data-checksums"
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2000m"
+              memory: "4Gi"
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - surveybot
+                - -d
+                - surveybot
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 5
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - surveybot
+                - -d
+                - surveybot
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: init-scripts
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: init-scripts
+          configMap:
+            name: surveybot-db-init
+            optional: true
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+        labels:
+          app.kubernetes.io/name: surveybot-postgres
+          app.kubernetes.io/part-of: surveybot-enterprise
+          app.kubernetes.io/component: database
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 50Gi
+        storageClassName: standard
+
+---
+# =============================================================================
+# PostgreSQL Headless Service (for StatefulSet)
+# =============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: surveybot-postgres-headless
+  namespace: surveybot
+  labels:
+    app.kubernetes.io/name: surveybot-postgres
+    app.kubernetes.io/part-of: surveybot-enterprise
+    app.kubernetes.io/component: database
+spec:
+  type: ClusterIP
+  clusterIP: None
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: surveybot-postgres
+
+---
+# =============================================================================
+# PostgreSQL Read Service
+# =============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: surveybot-postgres
+  namespace: surveybot
+  labels:
+    app.kubernetes.io/name: surveybot-postgres
+    app.kubernetes.io/part-of: surveybot-enterprise
+    app.kubernetes.io/component: database
+spec:
+  type: ClusterIP
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: surveybot-postgres
